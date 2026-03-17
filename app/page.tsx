@@ -1,7 +1,7 @@
 // app/page.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Send, Trash2, User, Bot } from "lucide-react";
 import { format } from "date-fns";
 import { useChat } from "@ai-sdk/react";
@@ -24,6 +24,7 @@ export default function HomePage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [input, setInput] = useState<string>("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const {
     messages,
@@ -57,6 +58,11 @@ export default function HomePage() {
   const filteredConversations = conversations.filter(
     (conv) => conv.role === selectedRole && conv.patientId === patientId
   );
+
+  // Auto-scroll to bottom on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   // 🔄 Load persistent conversation list on first render
   useEffect(() => {
@@ -113,6 +119,13 @@ export default function HomePage() {
     setInput("");
     setMessages([]);
 
+    // Sync role/patientId selectors to match the selected conversation
+    const conv = conversations.find((c) => c.id === conversationId);
+    if (conv) {
+      setSelectedRole(conv.role);
+      setPatientId(conv.patientId);
+    }
+
     try {
       const res = await fetch(`/api/conversations/${conversationId}`);
       if (!res.ok) {
@@ -126,9 +139,15 @@ export default function HomePage() {
     }
   };
 
-  // Delete conversation (only from UI for now)
-  const handleDeleteConversation = (conversationId: string) => {
+  // Delete conversation (UI + backend)
+  const handleDeleteConversation = async (conversationId: string) => {
     if (!window.confirm("Are you sure you want to delete this conversation?")) return;
+
+    try {
+      await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" });
+    } catch (error) {
+      console.error("Failed to delete conversation from backend", error);
+    }
 
     setConversations((prev) => prev.filter((c) => c.id !== conversationId));
 
@@ -297,6 +316,8 @@ export default function HomePage() {
               </div>
             </div>
           ))}
+
+          <div ref={messagesEndRef} />
 
           {/* Typing indicator as an assistant bubble */}
           {activeConversation && isLoading && (

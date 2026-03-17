@@ -69,25 +69,33 @@ Never provide medical advice. Always redirect medical questions to a doctor or n
   }));
 
   // 🧠 3) Write to Mem0 + search relevant memories (with graph enabled globally)
+  const MEM0_TIMEOUT_MS = 8_000;
+  const withTimeout = <T>(promise: Promise<T>) =>
+    Promise.race([
+      promise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Mem0 timeout")), MEM0_TIMEOUT_MS)
+      ),
+    ]);
+
   let memoryContext = "";
   try {
     if (mem0Messages.length > 0 && lastUserText) {
-      // 3a. Add this small window of conversation to Mem0
-      // Using userId = patientId, agentId = role, runId = chatId
-      // (official graph docs recommend userId/agentId/runId for multi-agent graphs) :contentReference[oaicite:3]{index=3}
-      await memory.add(mem0Messages, {
-        userId: patientId,
-        agentId: role,
-        runId: chatId,
-      });
+      await withTimeout(
+        memory.add(mem0Messages, {
+          userId: patientId,
+          agentId: role,
+          runId: chatId,
+        })
+      );
 
-      // 3b. Search Mem0 for relevant memories for this user + agent
-      const searchResults = await memory.search(lastUserText, {
-        userId: patientId,
-        agentId: role,
-        limit: 8,
-        // Graph is already enabled via config.enableGraph
-      });
+      const searchResults = await withTimeout(
+        memory.search(lastUserText, {
+          userId: patientId,
+          agentId: role,
+          limit: 8,
+        })
+      );
 
       const memorySnippets =
         searchResults?.results

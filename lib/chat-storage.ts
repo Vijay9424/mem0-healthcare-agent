@@ -1,26 +1,10 @@
 // lib/chat-storage.ts
 import type { UIMessage } from "ai";
-import { generateId } from "ai";
 import db from "./db";
-
-export async function createChat(): Promise<string> {
-  const id = generateId();
-  const now = Date.now();
-  const emptyMessages = "[]";
-
-  const insert = db.prepare(
-    `INSERT OR IGNORE INTO chats (id, createdAt, updatedAt, messages)
-     VALUES (?, ?, ?, ?)`
-  );
-
-  insert.run(id, now, now, emptyMessages);
-
-  return id;
-}
 
 export async function loadChat(chatId: string): Promise<UIMessage[]> {
   const row = db
-    .prepare<[{ id: string }], { messages: string }>(
+    .prepare<[string], { messages: string }>(
       `SELECT messages FROM chats WHERE id = ?`
     )
     .get(chatId);
@@ -62,7 +46,7 @@ export async function saveChat({
     role && patientId ? `${role} ↔ Patient ${patientId}` : null;
 
   const existing = db
-    .prepare<[{ id: string }], { id: string }>(
+    .prepare<[string], { id: string }>(
       `SELECT id FROM chats WHERE id = ?`
     )
     .get(chatId);
@@ -133,4 +117,8 @@ export async function listChats() {
     updatedAt: row.updatedAt,
     lastMessage: row.lastMessage,
   }));
+}
+
+export async function deleteChat(chatId: string): Promise<void> {
+  db.prepare<[string]>(`DELETE FROM chats WHERE id = ?`).run(chatId);
 }
